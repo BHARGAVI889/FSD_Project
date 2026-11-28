@@ -4,24 +4,33 @@ import cors from 'cors';
 import mysql from 'mysql2/promise';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
+import path from 'path';
+import { fileURLToPath } from 'url';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 const {
   DB_HOST = 'localhost', DB_PORT = 3306, DB_USER = 'root', DB_PASSWORD = '',
-  DB_NAME = 'festfinder', JWT_SECRET = 'festfinder_secret', PORT = 5000,
+  DB_NAME = 'festfinder', DB_SSL = 'false', JWT_SECRET = 'festfinder_secret', PORT = 5000,
 } = process.env;
 
 let pool;
+const ssl = DB_SSL === 'true' ? { rejectUnauthorized: false } : undefined;
 
 async function initDb() {
-  const conn = await mysql.createConnection({
-    host: DB_HOST, port: Number(DB_PORT), user: DB_USER, password: DB_PASSWORD,
-  });
-  await conn.query(`CREATE DATABASE IF NOT EXISTS \`${DB_NAME}\``);
-  await conn.end();
+  try {
+    const conn = await mysql.createConnection({
+      host: DB_HOST, port: Number(DB_PORT), user: DB_USER, password: DB_PASSWORD, ssl,
+    });
+    await conn.query(`CREATE DATABASE IF NOT EXISTS \`${DB_NAME}\``);
+    await conn.end();
+  } catch (e) {
+    console.log('Skipping CREATE DATABASE:', e.message);
+  }
 
   pool = mysql.createPool({
     host: DB_HOST, port: Number(DB_PORT), user: DB_USER, password: DB_PASSWORD,
-    database: DB_NAME, dateStrings: true, connectionLimit: 10,
+    database: DB_NAME, ssl, dateStrings: true, connectionLimit: 10,
   });
 
   await pool.query(`CREATE TABLE IF NOT EXISTS users (
@@ -215,6 +224,10 @@ app.get('/api/my-registrations', auth('student'), wrap(async (req, res) => {
      WHERE r.user_id=? ORDER BY e.event_date`, [req.user.id]);
   res.json(rows);
 }));
+
+const dist = path.join(__dirname, '../client/dist');
+app.use(express.static(dist));
+app.get('*', (_req, res) => res.sendFile(path.join(dist, 'index.html')));
 
 initDb()
   .then(() => app.listen(PORT, () => {
