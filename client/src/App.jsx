@@ -1,6 +1,10 @@
 import React, { useEffect, useState, useCallback } from 'react';
+import { localApi } from './localApi.js';
+
+const STATIC = import.meta.env.VITE_STATIC === 'true';
 
 async function api(path, method = 'GET', body) {
+  if (STATIC) return localApi(path, method, body);
   const token = localStorage.getItem('ff_token');
   const res = await fetch('/api' + path, {
     method,
@@ -342,7 +346,7 @@ export default function App() {
     <>
       <Navbar user={user} go={setPage} logout={logout} />
       {view}
-      <div className="footer">FestFinder · College Event Manager · React + Node.js + Express + MySQL</div>
+      <div className="footer">FestFinder · College Event Manager · React + Node.js + Express + MySQL{STATIC ? ' (online demo mode)' : ''}</div>
     </>
   );
 }
